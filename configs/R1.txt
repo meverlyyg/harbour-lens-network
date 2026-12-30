@@ -8,6 +8,9 @@ no service password-encryption
 !
 hostname R1
 !
+!
+!
+!
 ip dhcp excluded-address 10.20.0.1
 ip dhcp excluded-address 10.20.0.97
 ip dhcp excluded-address 10.20.0.129
@@ -30,12 +33,33 @@ ip dhcp pool GUEST
  default-router 10.20.0.65
  dns-server 10.20.0.146
 !
+!
+!
 ip cef
 no ipv6 cef
 !
+!
+!
+!
+license udi pid CISCO2911/K9 sn FTX15246Q4V-
+!
+!
+!
+!
+!
+!
+!
+!
+!
 no ip domain-lookup
 !
+!
 spanning-tree mode pvst
+!
+!
+!
+!
+!
 !
 interface GigabitEthernet0/0
  no ip address
@@ -81,10 +105,20 @@ interface Vlan1
 !
 ip classless
 !
+ip flow-export version 9
+!
+!
 ip access-list extended GUEST-BLOCK
  permit udp 10.20.0.64 0.0.0.31 host 10.20.0.146 eq domain
- deny ip 10.20.0.64 0.0.0.31 10.20.0.0 0.0.0.255
+ deny ip 10.20.0.64 0.0.0.31 10.20.0.0 0.0.0.63
+ deny ip 10.20.0.64 0.0.0.31 10.20.0.96 0.0.0.31
+ deny ip 10.20.0.64 0.0.0.31 10.20.0.128 0.0.0.15
+ deny ip 10.20.0.64 0.0.0.31 10.20.0.144 0.0.0.15
  permit ip any any
+!
+!
+!
+!
 !
 line con 0
 !
@@ -92,5 +126,7 @@ line aux 0
 !
 line vty 0 4
  login
+!
+!
 !
 end
