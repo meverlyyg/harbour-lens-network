@@ -50,9 +50,14 @@ Rules are checked from top to bottom:
 
 ```
 permit udp 10.20.0.64 0.0.0.31 host 10.20.0.146 eq domain   ! guests may use DNS
-deny   ip  10.20.0.64 0.0.0.31 10.20.0.0 0.0.0.255          ! guests may not reach staff subnets
+deny   ip  10.20.0.64 0.0.0.31 10.20.0.0 0.0.0.63           ! Creative (VLAN 10)
+deny   ip  10.20.0.64 0.0.0.31 10.20.0.96 0.0.0.31          ! Sales (VLAN 20)
+deny   ip  10.20.0.64 0.0.0.31 10.20.0.128 0.0.0.15         ! Admin (VLAN 30)
+deny   ip  10.20.0.64 0.0.0.31 10.20.0.144 0.0.0.15         ! Servers (VLAN 50)
 permit ip  any any                                          ! everything else (future internet access)
 ```
+
+Each deny line covers one staff subnet, so guests can still reach their own gateway (10.20.0.65).
 
 ## Test results
 
@@ -62,7 +67,10 @@ permit ip  any any                                          ! everything else (f
 | 2 | Creative pings Sales (another VLAN) | ✅ Replies with TTL=127, which shows the traffic was routed through R1 | [ping](screenshots/test-inter-vlan-ping.png) |
 | 3 | Staff PC pings `files.harbourlens.local` | ✅ Name resolved to 10.20.0.146 and replied; the server's web page also loaded | [ping](screenshots/test-dns-ping.png), [web page](screenshots/test-dns-web.png) |
 | 4 | Guest laptop joins Wi-Fi with WPA2 | ✅ Received 10.20.0.67 from the guest pool | [bindings](screenshots/test-dhcp-bindings.png) |
-| 5 | Guest laptop pings the server (10.20.0.146) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked](screenshots/test-guest-blocked.png), [ACL matches](screenshots/test-acl-matches.png) |
+| 5 | Guest laptop pings the server (10.20.0.146) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked](screenshots/test-guest-blocked.png), [blocked after fix](screenshots/test-guest-server-blocked-after-fix.png), [ACL matches](screenshots/test-acl-matches.png), [ACL after fix](screenshots/test-acl-after-fix.png) |
+| 6 | Guest laptop pings its own gateway (10.20.0.65) | ✅ Four replies, 0% loss. This failed with the first ACL, which blocked the whole /24 | [ping](screenshots/test-guest-gateway.png) |
+| 7 | Guest laptop resolves `files.harbourlens.local` | ✅ Resolved to 10.20.0.146. The first query timed out, then the answer came back | [nslookup](screenshots/test-guest-nslookup.png) |
+| 8 | Guest laptop pings a staff PC (10.20.0.98) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked](screenshots/test-guest-staff-blocked.png) |
 
 ## Problems I hit and how I fixed them
 
@@ -94,6 +102,12 @@ permit ip  any any                                          ! everything else (f
   `Gi0/0.20`, so each one replaced the last. Sales lost its gateway. I fixed it by entering each
   sub-interface with its own `interface` command and checked the result with `show ip interface brief`.
 
+**Guest access control**
+- My first guest ACL denied the whole 10.20.0.0/24, not just the staff subnets. That range also
+  includes the router's own address for guests (10.20.0.65), so guests could not ping their gateway.
+  The rule was supposed to block staff subnets only. I replaced it with one deny line per staff subnet
+  and tested the gateway, the DNS lookup and a staff PC again.
+
 **Testing**
 - The first ping between VLANs timed out before the replies came through. This is normal: the devices
   first have to learn each other's hardware addresses (ARP).
@@ -104,7 +118,7 @@ permit ip  any any                                          ! everything else (f
 ## Future improvements
 
 - Limit each trunk to the VLANs it needs (`switchport trunk allowed vlan 10,20,30,40,50`)
-- Secure device access: an `enable secret`, local users, SSH instead of open VTY lines, and password encryption
+- Secure device access: an `enable secret`, local users, SSH instead of VTY lines that require login but have no password set, and password encryption
 - Add internet access with NAT on R1
 - Port security on access ports and shutting down unused ports
 - Redundancy: a second uplink and a layer-3 switch instead of router-on-a-stick
