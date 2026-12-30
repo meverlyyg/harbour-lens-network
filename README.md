@@ -34,11 +34,11 @@ Each subnet's size allows for 10% growth plus three reserved addresses
 
 | VLAN | Department | Subnet | Mask | Gateway | Device range |
 |---|---|---|---|---|---|
-| 10 | Creative | 10.20.0.0/26 | 255.255.255.192 | 10.20.0.1 | .2 – .62 |
-| 40 | Guest Wi-Fi | 10.20.0.64/27 | 255.255.255.224 | 10.20.0.65 | .66 – .94 |
-| 20 | Sales | 10.20.0.96/27 | 255.255.255.224 | 10.20.0.97 | .98 – .126 |
-| 30 | Admin | 10.20.0.128/28 | 255.255.255.240 | 10.20.0.129 | .130 – .142 |
-| 50 | Servers | 10.20.0.144/28 | 255.255.255.240 | 10.20.0.145 | .146 – .158 |
+| 11 | Creative | 10.20.0.0/26 | 255.255.255.192 | 10.20.0.1 | .2 – .62 |
+| 41 | Guest Wi-Fi | 10.20.0.64/27 | 255.255.255.224 | 10.20.0.65 | .66 – .94 |
+| 21 | Sales | 10.20.0.96/27 | 255.255.255.224 | 10.20.0.97 | .98 – .126 |
+| 31 | Admin | 10.20.0.128/28 | 255.255.255.240 | 10.20.0.129 | .130 – .142 |
+| 51 | Servers | 10.20.0.144/28 | 255.255.255.240 | 10.20.0.145 | .146 – .158 |
 
 `10.20.0.160 – 10.20.0.255` is kept free for future departments.
 The DNS server has a static address, `10.20.0.146`, so every device can always find it.
@@ -64,16 +64,17 @@ Each deny line covers one staff subnet, so guests can still reach their own gate
 | # | Test | Result | Evidence |
 |---|---|---|---|
 | 1 | Every device receives an address by DHCP | ✅ Each VLAN's devices got addresses from the right pool | [bindings](screenshots/test-dhcp-bindings.png) |
-| 2 | Creative pings Sales (another VLAN) | ✅ Replies with TTL=127, which shows the traffic was routed through R1 | [ping](screenshots/test-inter-vlan-ping.png) |
-| 3 | Staff PC pings `files.harbourlens.local` | ✅ Name resolved to 10.20.0.146 and replied | [ping](screenshots/test-dns-ping.png) |
-| 4 | Guest laptop joins Wi-Fi with WPA2 | ✅ The access point uses WPA2-PSK with AES on SSID `HarbourLens-Guest`, and the laptop received 10.20.0.67 from the guest pool | [AP settings](screenshots/ap-wpa2-settings.png), [bindings](screenshots/test-dhcp-bindings.png) |
-| 5 | Guest laptop pings the server (10.20.0.146) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked (before fix)](screenshots/test-guest-blocked.png), [blocked after fix](screenshots/test-guest-server-blocked-after-fix.png), [ACL matches (before fix)](screenshots/test-acl-matches.png), [ACL after fix](screenshots/test-acl-after-fix.png) |
-| 6 | Guest laptop pings its own gateway (10.20.0.65) | ✅ Four replies, 0% loss. This failed with the first ACL, which blocked the whole /24 | [ping](screenshots/test-guest-gateway.png) |
-| 7 | Guest laptop resolves `files.harbourlens.local` | ✅ Resolved to 10.20.0.146. The first query timed out, then the answer came back | [nslookup](screenshots/test-guest-nslookup.png) |
-| 8 | Guest laptop pings a staff PC (10.20.0.98) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked](screenshots/test-guest-staff-blocked.png) |
-| 9 | Guest laptop opens `http://files.harbourlens.local` in the web browser | ✅ Blocked: the browser shows "Request Timeout". The ACL only allows DNS for guests, so web access is blocked. The web service itself is on | [guest browser](screenshots/test-guest-web-blocked.png), [HTTP on](screenshots/test-dns-server-http.png) |
-| 10 | Staff PC opens `http://files.harbourlens.local` in the web browser | ✅ The web page loads | [web page](screenshots/test-web-staff-files.png) |
-| 11 | Staff PC opens `http://10.20.0.146` in the web browser | ✅ The web page loads, so the web server works without DNS | [web page by IP](screenshots/test-web-server-by-ip.png) |
+| 2 | PCs in the same VLAN ping each other (Creative, Sales and Admin) | ✅ Replies with TTL=128, which shows the traffic stayed on the switch and did not pass through R1 | [Creative](screenshots/test-same-vlan-creative.png), [Sales](screenshots/test-same-vlan-sales.png), [Admin](screenshots/test-same-vlan-admin.png) |
+| 3 | Creative pings Sales, Admin and Servers (other VLANs) | ✅ Replies with TTL=127, which shows the traffic was routed through R1 | [Sales](screenshots/test-inter-vlan-ping.png), [Admin](screenshots/test-creative-to-admin.png), [Servers](screenshots/test-creative-to-servers.png) |
+| 4 | Staff PC pings `files.harbourlens.local` | ✅ Name resolved to 10.20.0.146 and replied | [ping](screenshots/test-dns-ping.png) |
+| 5 | Guest laptop joins Wi-Fi with WPA2 | ✅ The access point uses WPA2-PSK with AES on SSID `HarbourLens-Guest`, and the laptop received 10.20.0.67 from the guest pool | [AP settings](screenshots/ap-wpa2-settings.png), [bindings](screenshots/test-dhcp-bindings.png) |
+| 6 | Guest laptop pings the server (10.20.0.146) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked (before fix)](screenshots/test-guest-blocked.png), [blocked after fix](screenshots/test-guest-server-blocked-after-fix.png), [ACL matches (before fix)](screenshots/test-acl-matches.png), [ACL after fix](screenshots/test-acl-after-fix.png) |
+| 7 | Guest laptop pings its own gateway (10.20.0.65) | ✅ Four replies, 0% loss. This failed with the first ACL, which blocked the whole /24 | [ping](screenshots/test-guest-gateway.png) |
+| 8 | Guest laptop resolves `files.harbourlens.local` | ✅ Resolved to 10.20.0.146. The first query timed out, then the answer came back | [nslookup](screenshots/test-guest-nslookup.png) |
+| 9 | Guest laptop pings a staff PC (10.20.0.98) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked](screenshots/test-guest-staff-blocked.png) |
+| 10 | Guest laptop opens `http://files.harbourlens.local` in the web browser | ✅ Blocked: the browser shows "Request Timeout". The ACL only allows DNS for guests, so web access is blocked. The web service itself is on | [guest browser](screenshots/test-guest-web-blocked.png), [HTTP on](screenshots/test-dns-server-http.png) |
+| 11 | Staff PC opens `http://files.harbourlens.local` in the web browser | ✅ The web page loads | [web page](screenshots/test-web-staff-files.png) |
+| 12 | Staff PC opens `http://10.20.0.146` in the web browser | ✅ The web page loads, so the web server works without DNS | [web page by IP](screenshots/test-web-server-by-ip.png) |
 
 > **Note:** The access point's settings are not exported in `configs/`, so the WPA2 setting is shown in a screenshot instead. The pass phrase is hidden.
 
@@ -136,7 +137,7 @@ screenshots/   Topology and test evidence
 HarbourLens-Network.pkt   Packet Tracer file
 ```
 
-VLAN names and IDs are stored in `vlan.dat` on each switch, so they do not appear in the exported configs.
+VLAN names and IDs are stored in `vlan.dat` on each switch, so they do not appear in the exported configs. They are shown in the `show vlan brief` output for [SW-A](screenshots/sw-a-vlan-brief.png) and [SW-B](screenshots/sw-b-vlan-brief.png).
 
 ## Built with
 
