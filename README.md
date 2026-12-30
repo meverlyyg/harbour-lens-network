@@ -65,12 +65,17 @@ Each deny line covers one staff subnet, so guests can still reach their own gate
 |---|---|---|---|
 | 1 | Every device receives an address by DHCP | ✅ Each VLAN's devices got addresses from the right pool | [bindings](screenshots/test-dhcp-bindings.png) |
 | 2 | Creative pings Sales (another VLAN) | ✅ Replies with TTL=127, which shows the traffic was routed through R1 | [ping](screenshots/test-inter-vlan-ping.png) |
-| 3 | Staff PC pings `files.harbourlens.local` | ✅ Name resolved to 10.20.0.146 and replied; the server's web page also loaded | [ping](screenshots/test-dns-ping.png), [web page](screenshots/test-dns-web.png) |
-| 4 | Guest laptop joins Wi-Fi with WPA2 | ✅ Received 10.20.0.67 from the guest pool | [bindings](screenshots/test-dhcp-bindings.png) |
-| 5 | Guest laptop pings the server (10.20.0.146) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked](screenshots/test-guest-blocked.png), [blocked after fix](screenshots/test-guest-server-blocked-after-fix.png), [ACL matches](screenshots/test-acl-matches.png), [ACL after fix](screenshots/test-acl-after-fix.png) |
+| 3 | Staff PC pings `files.harbourlens.local` | ✅ Name resolved to 10.20.0.146 and replied | [ping](screenshots/test-dns-ping.png) |
+| 4 | Guest laptop joins Wi-Fi with WPA2 | ✅ The access point uses WPA2-PSK with AES on SSID `HarbourLens-Guest`, and the laptop received 10.20.0.67 from the guest pool | [AP settings](screenshots/ap-wpa2-settings.png), [bindings](screenshots/test-dhcp-bindings.png) |
+| 5 | Guest laptop pings the server (10.20.0.146) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked (before fix)](screenshots/test-guest-blocked.png), [blocked after fix](screenshots/test-guest-server-blocked-after-fix.png), [ACL matches (before fix)](screenshots/test-acl-matches.png), [ACL after fix](screenshots/test-acl-after-fix.png) |
 | 6 | Guest laptop pings its own gateway (10.20.0.65) | ✅ Four replies, 0% loss. This failed with the first ACL, which blocked the whole /24 | [ping](screenshots/test-guest-gateway.png) |
 | 7 | Guest laptop resolves `files.harbourlens.local` | ✅ Resolved to 10.20.0.146. The first query timed out, then the answer came back | [nslookup](screenshots/test-guest-nslookup.png) |
 | 8 | Guest laptop pings a staff PC (10.20.0.98) | ✅ Blocked: "Destination host unreachable" from the guest gateway | [blocked](screenshots/test-guest-staff-blocked.png) |
+| 9 | Guest laptop opens `http://files.harbourlens.local` in the web browser | ✅ Blocked: the browser shows "Request Timeout". The ACL only allows DNS for guests, so web access is blocked. The web service itself is on | [guest browser](screenshots/test-guest-web-blocked.png), [HTTP on](screenshots/test-dns-server-http.png) |
+| 10 | Staff PC opens `http://files.harbourlens.local` in the web browser | ✅ The web page loads | [web page](screenshots/test-web-staff-files.png) |
+| 11 | Staff PC opens `http://10.20.0.146` in the web browser | ✅ The web page loads, so the web server works without DNS | [web page by IP](screenshots/test-web-server-by-ip.png) |
+
+> **Note:** The access point's settings are not exported in `configs/`, so the WPA2 setting is shown in a screenshot instead. The pass phrase is hidden.
 
 ## Problems I hit and how I fixed them
 
@@ -81,7 +86,7 @@ Each deny line covers one staff subnet, so guests can still reach their own gate
   I fixed this by using one rule for every subnet: the network address is the start, the gateway is
   start + 1, and the broadcast is start + size − 1. The next subnet begins right after that.
 - I first wanted to give Sales a /25. The maths worked, but it would have used 128 addresses for
-  23 devices and left no room for new departments. I learned to choose the smallest subnet that fits
+  22 devices and left no room for new departments. I learned to choose the smallest subnet that fits
   after adding growth.
 
 **Building the topology**
@@ -96,7 +101,7 @@ Each deny line covers one staff subnet, so guests can still reach their own gate
 **Configuring the devices**
 - A typo in `show vlan brief` gave an "invalid input" error, and typing `end` when I was already out of
   configuration mode froze the CLI. IOS was treating the unknown word as a hostname and trying to look
-  it up with DNS. I added `no ip domain-lookup` to stop the freeze.
+  it up with DNS. I added `no ip domain-lookup` on R1 and SW-A to stop the freeze.
 - I misspelled VLAN 50's name as "Severs" on SW-B and corrected it with `vlan 50` and `name Servers`.
 - When I set up router-on-a-stick, I typed the settings for VLANs 30, 40 and 50 while still inside
   `Gi0/0.20`, so each one replaced the last. Sales lost its gateway. I fixed it by entering each
@@ -112,8 +117,7 @@ Each deny line covers one staff subnet, so guests can still reach their own gate
 - The first ping between VLANs timed out before the replies came through. This is normal: the devices
   first have to learn each other's hardware addresses (ARP).
 - The guest laptop received .67 instead of .66. I checked `show ip dhcp binding` and
-  `show ip dhcp conflict` and found no conflict. DHCP gives out a free address from the pool, not
-  always the lowest one, so this was not a fault.
+  `show ip dhcp conflict` and found no conflict, so this was not a fault.
 
 ## Future improvements
 
@@ -131,6 +135,8 @@ docs/          Design proposal and traffic-flow animation
 screenshots/   Topology and test evidence
 HarbourLens-Network.pkt   Packet Tracer file
 ```
+
+VLAN names and IDs are stored in `vlan.dat` on each switch, so they do not appear in the exported configs.
 
 ## Built with
 
